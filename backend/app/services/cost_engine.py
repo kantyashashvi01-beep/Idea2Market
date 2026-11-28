@@ -34,9 +34,13 @@ class CostEngine:
             base_high += item_high
 
             itemized_breakdown.append({
+                "id": item.get("id"),
                 "component_id": item.get("component_id"),
                 "name": item.get("name"),
                 "quantity": qty,
+                "role_in_design": item.get("role_in_design", ""),
+                "confidence": item.get("confidence", "high"),
+                "source_type": item.get("source_type", "catalogue"),
                 "unit_low_inr": round(low_unit, 2),
                 "unit_high_inr": round(high_unit, 2),
                 "total_low_inr": round(item_low, 2),
