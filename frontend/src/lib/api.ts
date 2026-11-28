@@ -114,15 +114,23 @@ export async function apiRequest<T = any>(
 
 export const api = {
   // Auth
-  register: (email: string, password: string) => apiRequest("/auth/register", "POST", { email, password }),
+  register: (email: string, password: string, role: string = "manufacturer", company_name?: string, phone?: string) =>
+    apiRequest("/auth/register", "POST", { email, password, role, company_name, phone }),
   login: (email: string, password: string) => apiRequest("/auth/login", "POST", { email, password }),
   getMe: () => apiRequest("/auth/me"),
 
-  // Projects
+  // Projects (Manufacturer)
   createProject: (title: string, idea_text: string, domain?: string) =>
     apiRequest("/projects", "POST", { title, idea_text, domain }),
   listProjects: () => apiRequest("/projects"),
   getProjectDetail: (id: string) => apiRequest(`/projects/${id}`),
+  publishProject: (id: string) => apiRequest(`/projects/${id}/publish`, "POST"),
+  unpublishProject: (id: string) => apiRequest(`/projects/${id}/unpublish`, "POST"),
+  updateProjectVideo: (id: string, data: { video_url: string; video_title?: string; video_description?: string }) =>
+    apiRequest(`/projects/${id}/video`, "POST", data),
+  getProjectFeedbacks: (id: string) => apiRequest(`/projects/${id}/feedbacks`),
+  updateFeedbackResponse: (id: string, feedbackId: string, data: { status: string; manufacturer_response?: string; video_url?: string }) =>
+    apiRequest(`/projects/${id}/feedbacks/${feedbackId}`, "PATCH", data),
 
   // Clarifications & Generation
   getClarifications: (id: string) => apiRequest(`/projects/${id}/clarify`, "POST"),
@@ -143,6 +151,27 @@ export const api = {
   getFacilities: () => apiRequest("/facilities"),
   getAdminComponents: () => apiRequest("/admin/components"),
   getAdminRules: () => apiRequest("/admin/rules"),
+
+  // Marketplace & Showcase (Explorer / Client)
+  listMarketplace: (domain?: string) =>
+    apiRequest(domain ? `/marketplace?domain=${encodeURIComponent(domain)}` : "/marketplace"),
+  getMarketplaceDetail: (id: string) => apiRequest(`/marketplace/${id}`),
+  submitFeedback: (projectId: string, comment: string) =>
+    apiRequest(`/marketplace/${projectId}/feedback`, "POST", { comment }),
+  getClientFeedbacks: () => apiRequest("/marketplace/client/feedbacks"),
+  submitBulkOrder: (projectId: string, data: {
+    quantity: number;
+    target_unit_price_inr?: number;
+    delivery_location: string;
+    contact_phone: string;
+    company_name?: string;
+    notes?: string;
+    feedback_id?: string;
+  }) => apiRequest(`/marketplace/${projectId}/orders`, "POST", data),
+  getClientOrders: () => apiRequest("/marketplace/client/orders"),
+  getManufacturerOrders: () => apiRequest("/marketplace/manufacturer/orders"),
+  updateOrderStatus: (orderId: string, status: string) =>
+    apiRequest(`/marketplace/orders/${orderId}/status`, "PATCH", { status }),
 
   // PDF
   getDownloadPdfUrl: (projectId: string) => `${API_BASE_URL}/projects/${projectId}/report`,

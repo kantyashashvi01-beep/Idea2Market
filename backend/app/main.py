@@ -8,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from app.config import settings
 from app.db import SessionLocal
 from app.models.models import Job
-from app.api import health, auth, projects, jobs, facilities, admin
+from app.api import health, auth, projects, jobs, facilities, admin, marketplace
 
 # Setup logging
 logging.basicConfig(
@@ -82,6 +82,7 @@ app.include_router(projects.router)
 app.include_router(jobs.router)
 app.include_router(facilities.router)
 app.include_router(admin.router)
+app.include_router(marketplace.router)
 
 
 @app.get("/")

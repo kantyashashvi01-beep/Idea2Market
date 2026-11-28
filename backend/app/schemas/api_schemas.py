@@ -6,6 +6,9 @@ from pydantic import BaseModel, EmailStr, Field
 class UserRegister(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=8)
+    role: Optional[str] = "manufacturer"  # manufacturer, client
+    company_name: Optional[str] = None
+    phone: Optional[str] = None
 
 
 class UserLogin(BaseModel):
@@ -25,6 +28,8 @@ class UserOut(BaseModel):
     id: str
     email: str
     role: str
+    company_name: Optional[str] = None
+    phone: Optional[str] = None
 
 
 # Project Schemas
@@ -143,6 +148,11 @@ class ProjectOut(BaseModel):
     domain: str
     status: str
     safety_flag: bool
+    is_published: bool = False
+    published_at: Optional[str] = None
+    video_url: Optional[str] = None
+    video_title: Optional[str] = None
+    video_description: Optional[str] = None
     created_at: str
     updated_at: str
 
@@ -160,3 +170,90 @@ class ProjectDetailOut(BaseModel):
     rule_findings: List[RuleFindingOut]
     safety_warning: Optional[str] = None
     disclaimer: str
+
+
+class ProjectVideoUpdate(BaseModel):
+    video_url: str = Field(..., min_length=5)
+    video_title: Optional[str] = None
+    video_description: Optional[str] = None
+
+
+class FeedbackCreate(BaseModel):
+    comment: str = Field(..., min_length=5, max_length=2000)
+
+
+class FeedbackResponseUpdate(BaseModel):
+    status: str = Field(..., pattern="^(pending|in_progress|done)$")
+    manufacturer_response: Optional[str] = None
+    video_url: Optional[str] = None
+
+
+class FeedbackOut(BaseModel):
+    id: str
+    project_id: str
+    project_title: Optional[str] = None
+    client_id: str
+    client_email: Optional[str] = None
+    client_company: Optional[str] = None
+    comment: str
+    status: str
+    manufacturer_response: Optional[str] = None
+    video_url: Optional[str] = None
+    created_at: str
+    updated_at: str
+
+
+class BulkOrderCreate(BaseModel):
+    quantity: int = Field(..., ge=1, le=100000)
+    target_unit_price_inr: Optional[float] = Field(None, ge=0)
+    delivery_location: str = Field(..., min_length=3, max_length=255)
+    contact_phone: str = Field(..., min_length=6, max_length=50)
+    company_name: Optional[str] = None
+    notes: Optional[str] = None
+    feedback_id: Optional[str] = None
+
+
+class BulkOrderStatusUpdate(BaseModel):
+    status: str = Field(..., pattern="^(inquiry|confirmed|in_production|delivered|cancelled)$")
+
+
+class BulkOrderOut(BaseModel):
+    id: str
+    project_id: str
+    project_title: Optional[str] = None
+    client_id: str
+    client_email: Optional[str] = None
+    client_company: Optional[str] = None
+    manufacturer_id: str
+    manufacturer_company: Optional[str] = None
+    feedback_id: Optional[str] = None
+    quantity: int
+    target_unit_price_inr: Optional[float] = None
+    total_estimated_inr: Optional[float] = None
+    delivery_location: str
+    contact_phone: str
+    company_name: Optional[str] = None
+    notes: Optional[str] = None
+    status: str
+    created_at: str
+    updated_at: str
+
+
+class MarketplaceItemOut(BaseModel):
+    id: str
+    title: str
+    idea_text: str
+    domain: str
+    status: str
+    safety_flag: bool
+    published_at: Optional[str] = None
+    video_url: Optional[str] = None
+    video_title: Optional[str] = None
+    video_description: Optional[str] = None
+    manufacturer_id: str
+    manufacturer_email: Optional[str] = None
+    manufacturer_company: Optional[str] = None
+    grand_total_inr: Optional[List[float]] = None
+    bom_item_count: int = 0
+    feedback_count: int = 0
+    created_at: str

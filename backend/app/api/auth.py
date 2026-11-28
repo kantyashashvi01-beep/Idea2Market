@@ -21,12 +21,17 @@ def register(req: UserRegister, db: Session = Depends(get_db)):
         )
 
     # Assign admin if email matches configured ADMIN_EMAIL
-    role = "admin" if (settings.ADMIN_EMAIL and email_clean == settings.ADMIN_EMAIL.lower().strip()) else "user"
+    if settings.ADMIN_EMAIL and email_clean == settings.ADMIN_EMAIL.lower().strip():
+        role = "admin"
+    else:
+        role = req.role if req.role in ("manufacturer", "client", "user") else "manufacturer"
 
     user = User(
         email=email_clean,
         password_hash=hash_password(req.password),
         role=role,
+        company_name=req.company_name,
+        phone=req.phone,
     )
     db.add(user)
     db.commit()
@@ -66,4 +71,6 @@ def get_me(current_user: User = Depends(get_current_user)):
         id=current_user.id,
         email=current_user.email,
         role=current_user.role,
+        company_name=current_user.company_name,
+        phone=current_user.phone,
     )

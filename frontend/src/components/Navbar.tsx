@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { getStoredUser, clearAuth } from "@/lib/api";
-import { Cpu, PlusCircle, LogOut, Shield, Compass } from "lucide-react";
+import { Cpu, PlusCircle, LogOut, Shield, Compass, ShoppingBag, MessageSquare } from "lucide-react";
 
 export default function Navbar() {
   const router = useRouter();
@@ -35,23 +35,53 @@ export default function Navbar() {
             </span>
           </div>
 
-          <div className="flex items-center space-x-4 text-sm font-medium">
+          <div className="flex items-center space-x-3 text-sm font-medium">
+            <Link
+              href="/explore"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors"
+            >
+              <Compass className="w-4 h-4 text-emerald-400" />
+              <span>Explore Showcase</span>
+            </Link>
+
             {user ? (
               <>
-                <Link
-                  href="/projects/new"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-500 transition-colors shadow-sm"
-                >
-                  <PlusCircle className="w-4 h-4" />
-                  <span>New Project</span>
-                </Link>
+                {user.role !== "client" && (
+                  <>
+                    <Link
+                      href="/projects/new"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-500 transition-colors shadow-sm"
+                    >
+                      <PlusCircle className="w-4 h-4" />
+                      <span>New Project</span>
+                    </Link>
 
-                <Link
-                  href="/"
-                  className="text-slate-300 hover:text-white px-2 py-1 rounded transition-colors hidden md:inline"
-                >
-                  Dashboard
-                </Link>
+                    <Link
+                      href="/"
+                      className="text-slate-300 hover:text-white px-2 py-1 rounded transition-colors hidden md:inline"
+                    >
+                      My Projects
+                    </Link>
+
+                    <Link
+                      href="/orders"
+                      className="flex items-center gap-1 text-slate-300 hover:text-white px-2 py-1 rounded transition-colors hidden md:inline-flex"
+                    >
+                      <ShoppingBag className="w-4 h-4 text-emerald-400" />
+                      <span>Orders Received</span>
+                    </Link>
+                  </>
+                )}
+
+                {user.role === "client" && (
+                  <Link
+                    href="/client/dashboard"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-500 transition-colors shadow-sm"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    <span>My Feedback & Orders</span>
+                  </Link>
+                )}
 
                 {user.role === "admin" && (
                   <Link
@@ -64,7 +94,14 @@ export default function Navbar() {
                 )}
 
                 <div className="flex items-center gap-2 border-l border-slate-800 pl-4">
-                  <span className="text-xs text-slate-400 hidden lg:inline">{user.email}</span>
+                  <div className="hidden lg:flex flex-col text-right">
+                    <span className="text-xs text-slate-200">{user.email}</span>
+                    <span className={`text-[10px] uppercase font-bold tracking-wider ${
+                      user.role === "client" ? "text-blue-400" : user.role === "admin" ? "text-amber-400" : "text-emerald-400"
+                    }`}>
+                      {user.role === "client" ? "Explorer / Client" : user.role === "admin" ? "Admin" : "Manufacturer"}
+                    </span>
+                  </div>
                   <button
                     onClick={handleLogout}
                     title="Sign Out"

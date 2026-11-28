@@ -31,10 +31,15 @@ class User(Base):
     id = Column(String(36), primary_key=True, default=generate_uuid)
     email = Column(String(255), unique=True, nullable=False, index=True)
     password_hash = Column(String(255), nullable=False)
-    role = Column(String(50), nullable=False, default="user")  # user, reviewer, admin
+    role = Column(String(50), nullable=False, default="manufacturer")  # manufacturer, client, admin
+    company_name = Column(String(255), nullable=True)
+    phone = Column(String(50), nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     projects = relationship("Project", back_populates="owner", cascade="all, delete-orphan")
+    feedbacks = relationship("ProjectFeedback", back_populates="client", cascade="all, delete-orphan", foreign_keys="ProjectFeedback.client_id")
+    client_orders = relationship("BulkOrder", back_populates="client", cascade="all, delete-orphan", foreign_keys="BulkOrder.client_id")
+    manufacturer_orders = relationship("BulkOrder", back_populates="manufacturer", cascade="all, delete-orphan", foreign_keys="BulkOrder.manufacturer_id")
 
 
 class Project(Base):
@@ -47,6 +52,12 @@ class Project(Base):
     domain = Column(String(100), nullable=False, default="agricultural_robotics")
     status = Column(String(50), nullable=False, default="draft")  # draft, ready, needs_review
     safety_flag = Column(Boolean, default=False, nullable=False)
+    is_published = Column(Boolean, default=False, nullable=False, index=True)
+    published_at = Column(DateTime(timezone=True), nullable=True)
+    video_url = Column(Text, nullable=True)
+    video_title = Column(String(255), nullable=True)
+    video_description = Column(Text, nullable=True)
+    video_added_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
 
@@ -62,6 +73,8 @@ class Project(Base):
     rule_findings = relationship("RuleFinding", back_populates="project", cascade="all, delete-orphan")
     reports = relationship("Report", back_populates="project", cascade="all, delete-orphan")
     jobs = relationship("Job", back_populates="project", cascade="all, delete-orphan")
+    feedbacks = relationship("ProjectFeedback", back_populates="project", cascade="all, delete-orphan", order_by="ProjectFeedback.created_at.desc()")
+    bulk_orders = relationship("BulkOrder", back_populates="project", cascade="all, delete-orphan", order_by="BulkOrder.created_at.desc()")
 
 
 class ProjectVersion(Base):
@@ -265,3 +278,45 @@ class Facility(Base):
     city = Column(String(100), nullable=False)
     url = Column(String(500), nullable=False)
     notes = Column(Text, nullable=False)
+
+
+class ProjectFeedback(Base):
+    __tablename__ = "project_feedbacks"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    project_id = Column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    client_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    comment = Column(Text, nullable=False)
+    status = Column(String(50), default="pending", nullable=False)  # pending, in_progress, done
+    manufacturer_response = Column(Text, nullable=True)
+    video_url = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+    project = relationship("Project", back_populates="feedbacks")
+    client = relationship("User", back_populates="feedbacks", foreign_keys=[client_id])
+
+
+class BulkOrder(Base):
+    __tablename__ = "bulk_orders"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    project_id = Column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    client_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    manufacturer_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    feedback_id = Column(String(36), ForeignKey("project_feedbacks.id", ondelete="SET NULL"), nullable=True)
+    quantity = Column(Integer, nullable=False)
+    target_unit_price_inr = Column(Float, nullable=True)
+    total_estimated_inr = Column(Float, nullable=True)
+    delivery_location = Column(String(255), nullable=False)
+    contact_phone = Column(String(50), nullable=False)
+    company_name = Column(String(255), nullable=True)
+    notes = Column(Text, nullable=True)
+    status = Column(String(50), default="inquiry", nullable=False)  # inquiry, confirmed, in_production, delivered, cancelled
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+    project = relationship("Project", back_populates="bulk_orders")
+    client = relationship("User", back_populates="client_orders", foreign_keys=[client_id])
+    manufacturer = relationship("User", back_populates="manufacturer_orders", foreign_keys=[manufacturer_id])
+    feedback = relationship("ProjectFeedback")

@@ -17,6 +17,11 @@ import {
   RefreshCw,
   ExternalLink,
   ShieldAlert,
+  Compass,
+  Video,
+  MessageSquare,
+  Check,
+  Send,
 } from "lucide-react";
 
 export default function ProjectReportWorkspace() {
@@ -26,11 +31,26 @@ export default function ProjectReportWorkspace() {
 
   const [detail, setDetail] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<
-    "requirements" | "architecture" | "bom" | "roadmap" | "risks" | "readiness" | "facilities"
+    "requirements" | "architecture" | "bom" | "roadmap" | "risks" | "readiness" | "facilities" | "feedback"
   >("requirements");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Marketplace & Video State
+  const [publishing, setPublishing] = useState(false);
+  const [showVideoModal, setShowVideoModal] = useState(false);
+  const [videoUrl, setVideoUrl] = useState("");
+  const [videoTitle, setVideoTitle] = useState("");
+  const [videoDesc, setVideoDesc] = useState("");
+  const [savingVideo, setSavingVideo] = useState(false);
+
+  // Feedbacks State
+  const [feedbacks, setFeedbacks] = useState<any[]>([]);
+  const [respondingId, setRespondingId] = useState<string | null>(null);
+  const [responseText, setResponseText] = useState("");
+  const [responseVideo, setResponseVideo] = useState("");
+  const [savingResponse, setSavingResponse] = useState(false);
 
   useEffect(() => {
     loadProject();
@@ -42,10 +62,82 @@ export default function ProjectReportWorkspace() {
       setError(null);
       const data = await api.getProjectDetail(projectId);
       setDetail(data);
+      if (data.project?.video_url) {
+        setVideoUrl(data.project.video_url);
+        setVideoTitle(data.project.video_title || "");
+        setVideoDesc(data.project.video_description || "");
+      }
+
+      // Fetch feedbacks
+      try {
+        const fbList = await api.getProjectFeedbacks(projectId);
+        setFeedbacks(fbList);
+      } catch {
+        // Feedback fetch optional
+      }
     } catch (err: any) {
       setError(err.message || "Failed to load project details.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleTogglePublish = async () => {
+    try {
+      setPublishing(true);
+      let updated;
+      if (detail.project.is_published) {
+        updated = await api.unpublishProject(projectId);
+      } else {
+        updated = await api.publishProject(projectId);
+      }
+      setDetail((prev: any) => ({ ...prev, project: updated }));
+    } catch (err: any) {
+      alert("Failed to update marketplace status: " + err.message);
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const handleSaveVideo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!videoUrl.trim()) return;
+
+    try {
+      setSavingVideo(true);
+      const updated = await api.updateProjectVideo(projectId, {
+        video_url: videoUrl.trim(),
+        video_title: videoTitle.trim() || undefined,
+        video_description: videoDesc.trim() || undefined,
+      });
+      setDetail((prev: any) => ({ ...prev, project: updated }));
+      setShowVideoModal(false);
+    } catch (err: any) {
+      alert("Failed to save prototype video: " + err.message);
+    } finally {
+      setSavingVideo(false);
+    }
+  };
+
+  const handleResolveFeedback = async (feedbackId: string, status: "in_progress" | "done") => {
+    try {
+      setSavingResponse(true);
+      const updatedFb = await api.updateFeedbackResponse(projectId, feedbackId, {
+        status,
+        manufacturer_response: responseText.trim() || undefined,
+        video_url: responseVideo.trim() || undefined,
+      });
+
+      setFeedbacks((prev) =>
+        prev.map((f) => (f.id === feedbackId ? updatedFb : f))
+      );
+      setRespondingId(null);
+      setResponseText("");
+      setResponseVideo("");
+    } catch (err: any) {
+      alert("Failed to update feedback: " + err.message);
+    } finally {
+      setSavingResponse(false);
     }
   };
 
@@ -94,23 +186,23 @@ export default function ProjectReportWorkspace() {
   if (loading) {
     return (
       <div className="py-20 text-center space-y-3">
-        <RefreshCw className="w-8 h-8 text-emerald-600 animate-spin mx-auto" />
-        <p className="text-sm font-semibold text-slate-700">Loading Engineering Report...</p>
+        <div className="animate-spin w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full mx-auto" />
+        <p className="text-xs text-slate-500">Loading project engineering report...</p>
       </div>
     );
   }
 
   if (error || !detail) {
     return (
-      <div className="max-w-md mx-auto py-12 p-6 bg-red-50 border border-red-200 rounded-xl text-center space-y-3">
-        <AlertTriangle className="w-8 h-8 text-red-600 mx-auto" />
-        <h2 className="font-bold text-red-900 text-sm">Failed to Load Report</h2>
-        <p className="text-xs text-red-700">{error}</p>
+      <div className="max-w-xl mx-auto py-12 text-center space-y-4">
+        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+          {error || "Project could not be found."}
+        </div>
         <button
-          onClick={loadProject}
-          className="px-4 py-2 bg-red-600 text-white rounded-lg text-xs font-semibold"
+          onClick={() => router.push("/")}
+          className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold"
         >
-          Retry
+          Back to Dashboard
         </button>
       </div>
     );
@@ -139,7 +231,7 @@ export default function ProjectReportWorkspace() {
       {/* Header Info */}
       <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-2xl font-bold text-slate-900">{project.title}</h1>
             <span
               className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${
@@ -150,6 +242,18 @@ export default function ProjectReportWorkspace() {
             >
               {project.status.replace("_", " ")}
             </span>
+            {project.is_published && (
+              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200 flex items-center gap-1">
+                <Compass className="w-3 h-3" />
+                <span>Showcase Active</span>
+              </span>
+            )}
+            {project.video_url && (
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200 flex items-center gap-1">
+                <Video className="w-3 h-3" />
+                <span>Demo Video Added</span>
+              </span>
+            )}
           </div>
           <p className="text-xs text-slate-500">
             Domain: <span className="font-semibold text-slate-700">{project.domain.replace("_", " ")}</span> &bull;
@@ -157,14 +261,39 @@ export default function ProjectReportWorkspace() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center flex-wrap gap-2">
+          {/* Publish / Unpublish Toggle */}
+          <button
+            type="button"
+            disabled={publishing}
+            onClick={handleTogglePublish}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold shadow-sm transition-colors ${
+              project.is_published
+                ? "bg-blue-50 text-blue-800 border border-blue-300 hover:bg-blue-100"
+                : "bg-emerald-600 hover:bg-emerald-500 text-white"
+            }`}
+          >
+            <Compass className="w-3.5 h-3.5" />
+            <span>{publishing ? "Updating..." : project.is_published ? "Unpublish from Showcase" : "Publish to Showcase"}</span>
+          </button>
+
+          {/* Video Attachment Button */}
+          <button
+            type="button"
+            onClick={() => setShowVideoModal(true)}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-sm transition-colors"
+          >
+            <Video className="w-3.5 h-3.5 text-purple-600" />
+            <span>{project.video_url ? "Edit Demo Video" : "Attach Prototype Video"}</span>
+          </button>
+
           <button
             type="button"
             onClick={handleDownloadReport}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-sm transition-colors"
+            className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs shadow-sm transition-colors"
           >
             <Download className="w-4 h-4" />
-            <span>Download PDF Report</span>
+            <span>Download PDF</span>
           </button>
         </div>
       </div>
@@ -179,6 +308,7 @@ export default function ProjectReportWorkspace() {
           { key: "risks", label: "Engineering Risks", icon: AlertTriangle },
           { key: "readiness", label: "DFM & Readiness", icon: CheckCircle },
           { key: "facilities", label: "Prototyping Facilities", icon: Building },
+          { key: "feedback", label: `Client Modifications (${feedbacks.length})`, icon: MessageSquare },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.key;
@@ -188,8 +318,8 @@ export default function ProjectReportWorkspace() {
               onClick={() => setActiveTab(tab.key as any)}
               className={`flex items-center gap-1.5 px-4 py-2.5 border-b-2 transition-all ${
                 isActive
-                  ? "border-emerald-600 text-emerald-700 bg-emerald-50/50"
-                  : "border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300"
+                  ? "border-emerald-600 text-emerald-800 bg-white"
+                  : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -204,9 +334,12 @@ export default function ProjectReportWorkspace() {
         <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
           <div className="border-b border-slate-100 pb-3 flex justify-between items-center">
             <div>
-              <h2 className="text-base font-bold text-slate-900">Functional &amp; Constraint Requirements</h2>
-              <p className="text-xs text-slate-500">Preliminary specification derived from your concept statement</p>
+              <h2 className="text-base font-bold text-slate-900">Functional &amp; Engineering Requirements</h2>
+              <p className="text-xs text-slate-500">Generated systematically from user clarifications and domain rules</p>
             </div>
+            <span className="text-xs font-semibold px-2.5 py-1 bg-slate-100 text-slate-700 rounded-full">
+              {requirements.length} Requirements Total
+            </span>
           </div>
 
           <div className="divide-y divide-slate-100">
@@ -215,30 +348,30 @@ export default function ProjectReportWorkspace() {
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span
-                      className={`text-[9px] uppercase font-extrabold px-1.5 py-0.5 rounded ${
+                      className={`text-[9px] font-extrabold uppercase px-2 py-0.5 rounded ${
                         r.kind === "functional"
-                          ? "bg-blue-100 text-blue-700"
+                          ? "bg-emerald-100 text-emerald-800"
                           : r.kind === "constraint"
-                          ? "bg-amber-100 text-amber-700"
-                          : "bg-purple-100 text-purple-700"
+                          ? "bg-purple-100 text-purple-800"
+                          : "bg-blue-100 text-blue-800"
                       }`}
                     >
                       {r.kind}
                     </span>
                     <span
-                      className={`text-[9px] uppercase font-bold px-1.5 py-0.5 rounded ${
+                      className={`text-[9px] font-semibold uppercase px-1.5 py-0.2 rounded border ${
                         r.priority === "high"
-                          ? "text-red-700"
+                          ? "border-red-200 text-red-700 bg-red-50"
                           : r.priority === "medium"
-                          ? "text-amber-700"
-                          : "text-slate-600"
+                          ? "border-amber-200 text-amber-700 bg-amber-50"
+                          : "border-slate-200 text-slate-600 bg-slate-50"
                       }`}
                     >
                       {r.priority} priority
                     </span>
-                    <span className="text-[9px] text-slate-400">source: {r.source_type}</span>
+                    <span className="text-[10px] text-slate-400 font-mono">source: {r.source_type}</span>
                   </div>
-                  <p className="text-xs text-slate-800 leading-relaxed">{r.text}</p>
+                  <p className="text-xs text-slate-800 leading-relaxed font-medium">{r.text}</p>
                 </div>
               </div>
             ))}
@@ -250,23 +383,37 @@ export default function ProjectReportWorkspace() {
       {activeTab === "architecture" && (
         <div className="space-y-6">
           <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
-            <h2 className="text-base font-bold text-slate-900">Subsystem Architecture Breakdown</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {subsystems.map((sub: any, idx: number) => (
-                <div key={sub.id} className="p-4 rounded-lg border border-slate-200 bg-slate-50/50 space-y-2">
+            <div className="border-b border-slate-100 pb-3">
+              <h2 className="text-base font-bold text-slate-900">Subsystem Architecture Breakdown</h2>
+              <p className="text-xs text-slate-500">Modular hardware architecture allocating requirements to physical domains</p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {subsystems.map((sub: any) => (
+                <div key={sub.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
                   <div className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold flex items-center justify-center">
-                      {idx + 1}
-                    </span>
+                    <Layers className="w-4 h-4 text-emerald-600" />
                     <h3 className="font-bold text-xs text-slate-900">{sub.name}</h3>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed">{sub.purpose}</p>
+                  {sub.maps_to_requirement_ids && sub.maps_to_requirement_ids.length > 0 && (
+                    <div className="pt-2 flex flex-wrap gap-1">
+                      {sub.maps_to_requirement_ids.map((reqId: string) => (
+                        <span
+                          key={reqId}
+                          className="font-mono text-[9px] bg-slate-200/80 text-slate-700 px-1.5 py-0.5 rounded"
+                        >
+                          {reqId.slice(0, 8)}...
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
             <h2 className="text-base font-bold text-slate-900">Inter-Subsystem Hardware Interfaces</h2>
             <div className="divide-y divide-slate-100">
               {interfaces.map((iface: any) => (
@@ -355,47 +502,65 @@ export default function ProjectReportWorkspace() {
             </div>
           </div>
 
-          {/* Configurable Allowances and Grand Total */}
-          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
-            <h2 className="text-base font-bold text-slate-900">Prototype Budget &amp; Allowances</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Budget Breakdown & Allowances */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <h3 className="font-bold text-sm text-slate-900">Configurable Prototype Allowances</h3>
+              <p className="text-xs text-slate-500">
+                Adjust engineering overhead margins. Totals recompute deterministically without LLM arithmetic.
+              </p>
               <div className="space-y-3">
-                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Configurable Allowances (% of Base)
-                </h3>
-                {bom.allowances.map((allow: any, idx: number) => (
+                {bom.allowances.map((allow: any, index: number) => (
                   <div key={allow.name} className="flex items-center justify-between text-xs p-2 rounded bg-slate-50 border border-slate-200">
-                    <span className="font-medium text-slate-700">{allow.label}</span>
                     <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={allow.percent}
-                        onChange={(e) => handleUpdateAllowance(idx, parseFloat(e.target.value) || 0)}
-                        className="w-14 px-1.5 py-0.5 border border-slate-300 rounded text-right font-bold text-xs"
-                      />
-                      <span className="text-slate-500">%</span>
-                      <span className="font-mono text-slate-600 text-[11px] w-28 text-right">
+                      <span className="font-semibold text-slate-800">{allow.label}</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono text-slate-500 text-[11px]">
                         ₹{allow.amount_low_inr.toLocaleString()} - ₹{allow.amount_high_inr.toLocaleString()}
                       </span>
+                      <div className="flex items-center gap-1 font-mono">
+                        <button
+                          disabled={saving || allow.percent <= 0}
+                          onClick={() => handleUpdateAllowance(index, Math.max(0, allow.percent - 2.5))}
+                          className="w-5 h-5 rounded bg-slate-200 hover:bg-slate-300 font-bold text-xs"
+                        >
+                          -
+                        </button>
+                        <span className="w-8 text-center font-bold">{allow.percent}%</span>
+                        <button
+                          disabled={saving || allow.percent >= 50}
+                          onClick={() => handleUpdateAllowance(index, Math.min(50, allow.percent + 2.5))}
+                          className="w-5 h-5 rounded bg-slate-200 hover:bg-slate-300 font-bold text-xs"
+                        >
+                          +
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}
               </div>
+            </div>
 
-              <div className="bg-slate-900 text-white rounded-xl p-6 flex flex-col justify-between space-y-4">
-                <div>
-                  <span className="text-xs font-semibold text-emerald-400 uppercase tracking-wider">
-                    Total Estimated Prototype Budget Range
+            <div className="bg-slate-900 text-white rounded-xl p-6 shadow-sm space-y-4 flex flex-col justify-between">
+              <div className="space-y-3">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-emerald-400">Deterministic Total</span>
+                <div className="border-b border-slate-800 pb-3">
+                  <span className="text-xs text-slate-400 block">Catalogue Components Base Subtotal</span>
+                  <span className="text-lg font-mono font-bold text-slate-200">
+                    ₹{bom.base_total_inr[0].toLocaleString()} - ₹{bom.base_total_inr[1].toLocaleString()}
                   </span>
-                  <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono mt-1">
+                </div>
+                <div>
+                  <span className="text-xs text-slate-400 block">Total Prototype Budget (With Allowances)</span>
+                  <div className="text-2xl font-mono font-extrabold text-emerald-400">
                     ₹{bom.grand_total_inr[0].toLocaleString()} - ₹{bom.grand_total_inr[1].toLocaleString()}
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-2 leading-relaxed">
-                    Includes components (₹{bom.base_total_inr[0].toLocaleString()} - ₹{bom.base_total_inr[1].toLocaleString()}) plus custom fabrication, shipping, and rework allowances.
-                  </p>
+                  <span className="text-[10px] text-slate-400">Order-of-magnitude preliminary hardware budget</span>
                 </div>
+              </div>
+
+              <div className="pt-4 border-t border-slate-800">
                 <div className="text-[10px] text-amber-300/80 bg-slate-800 p-2 rounded border border-slate-700">
                   {bom.notice}
                 </div>
@@ -417,10 +582,8 @@ export default function ProjectReportWorkspace() {
                 </div>
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <h3 className="font-bold text-xs text-slate-900">{stage.title}</h3>
-                    <span className="text-[10px] font-semibold text-slate-500 bg-slate-200 px-2 py-0.5 rounded">
-                      {stage.duration_note}
-                    </span>
+                    <span className="font-bold text-xs text-slate-900">{stage.title}</span>
+                    <span className="text-[10px] text-slate-500 font-medium">({stage.duration_note})</span>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed">{stage.deliverable}</p>
                 </div>
@@ -434,21 +597,21 @@ export default function ProjectReportWorkspace() {
       {activeTab === "risks" && (
         <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
           <div className="border-b border-slate-100 pb-3">
-            <h2 className="text-base font-bold text-slate-900">Engineering Failure Modes &amp; Risk Register</h2>
-            <p className="text-xs text-slate-500">Every risk contains a technical rationale and mandatory expert-review badge</p>
+            <h2 className="text-base font-bold text-slate-900">Technical &amp; Commercial Risk Register</h2>
+            <p className="text-xs text-slate-500">Critical design failure modes and regulatory bottlenecks</p>
           </div>
           <div className="space-y-3">
             {risks.map((r: any) => (
-              <div key={r.id} className="p-4 rounded-lg border border-slate-200 bg-slate-50/50 space-y-2">
+              <div key={r.id} className="p-3.5 rounded-lg border border-slate-200 bg-slate-50/30 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span
-                      className={`text-[9px] uppercase font-bold px-2 py-0.5 rounded ${
+                      className={`text-[9px] font-bold uppercase px-2 py-0.5 rounded ${
                         r.severity === "high"
-                          ? "bg-red-100 text-red-800 border border-red-200"
+                          ? "bg-red-100 text-red-800"
                           : r.severity === "medium"
-                          ? "bg-amber-100 text-amber-800 border border-amber-200"
-                          : "bg-slate-100 text-slate-700"
+                          ? "bg-amber-100 text-amber-800"
+                          : "bg-slate-200 text-slate-700"
                       }`}
                     >
                       {r.severity} severity
@@ -456,7 +619,7 @@ export default function ProjectReportWorkspace() {
                     <h3 className="font-bold text-xs text-slate-900">{r.title}</h3>
                   </div>
                   {r.needs_expert && (
-                    <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">
+                    <span className="text-[10px] font-semibold text-orange-700 bg-orange-100 px-2 py-0.5 rounded border border-orange-200">
                       Needs Qualified Engineer Review
                     </span>
                   )}
@@ -497,7 +660,7 @@ export default function ProjectReportWorkspace() {
                       {f.status}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-700">{f.note}</p>
+                  <p className="text-xs text-slate-800 font-medium">{f.note}</p>
                 </div>
               </div>
             ))}
@@ -560,6 +723,247 @@ export default function ProjectReportWorkspace() {
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 8: Client Feedback & Modification Requests */}
+      {activeTab === "feedback" && (
+        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Client Modification Requests</h2>
+              <p className="text-xs text-slate-500">
+                Incoming change requests from clients and explorers who reviewed your product on the showcase.
+              </p>
+            </div>
+            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
+              {feedbacks.length} Total Requests
+            </span>
+          </div>
+
+          {feedbacks.length === 0 ? (
+            <div className="py-12 text-center space-y-2 text-slate-400">
+              <MessageSquare className="w-8 h-8 mx-auto text-slate-300" />
+              <p className="text-xs">No client modification requests received yet.</p>
+              {!project.is_published && (
+                <p className="text-[11px] text-emerald-600 font-semibold">
+                  Publish this project to the Explore Showcase to allow clients to review and request modifications!
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {feedbacks.map((fb) => (
+                <div
+                  key={fb.id}
+                  className={`p-4 rounded-xl border space-y-3 ${
+                    fb.status === "done"
+                      ? "bg-emerald-50/30 border-emerald-300"
+                      : fb.status === "in_progress"
+                      ? "bg-amber-50/30 border-amber-300"
+                      : "bg-white border-slate-200"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-xs text-slate-900">
+                          {fb.client_company || fb.client_email}
+                        </span>
+                        <span className="text-[10px] text-slate-400">
+                          {new Date(fb.created_at).toLocaleDateString()}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-700 leading-relaxed font-medium">
+                        &ldquo;{fb.comment}&rdquo;
+                      </p>
+                    </div>
+
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${
+                        fb.status === "done"
+                          ? "bg-emerald-600 text-white"
+                          : fb.status === "in_progress"
+                          ? "bg-amber-500 text-white"
+                          : "bg-slate-200 text-slate-700"
+                      }`}
+                    >
+                      {fb.status}
+                    </span>
+                  </div>
+
+                  {/* If already resolved */}
+                  {fb.status === "done" && (
+                    <div className="p-3 bg-white rounded-lg border border-emerald-200 text-xs space-y-1.5">
+                      <div className="font-semibold text-emerald-800 text-[11px] flex items-center gap-1">
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Resolved with Video Proof:</span>
+                      </div>
+                      {fb.manufacturer_response && (
+                        <p className="text-slate-600">{fb.manufacturer_response}</p>
+                      )}
+                      {fb.video_url && (
+                        <a
+                          href={fb.video_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-800 font-semibold text-[11px] underline"
+                        >
+                          <Video className="w-3.5 h-3.5" />
+                          <span>View Modification Video Proof</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Action button to respond and attach video */}
+                  {fb.status !== "done" && (
+                    <div>
+                      {respondingId === fb.id ? (
+                        <div className="p-3 bg-white rounded-lg border border-slate-300 space-y-3 mt-2">
+                          <h4 className="font-bold text-xs text-slate-800">
+                            Fulfill Modifications &amp; Attach Video Proof
+                          </h4>
+                          <div>
+                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                              Explanation of Changes Made
+                            </label>
+                            <textarea
+                              rows={2}
+                              value={responseText}
+                              onChange={(e) => setResponseText(e.target.value)}
+                              placeholder="e.g. Swapped battery pack to 24V 25Ah LiFePO4, adjusted motor mount..."
+                              className="w-full p-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                              Prototype Demo Video URL (YouTube / Loom / Vimeo / MP4) *
+                            </label>
+                            <input
+                              type="url"
+                              value={responseVideo}
+                              onChange={(e) => setResponseVideo(e.target.value)}
+                              placeholder="https://www.youtube.com/watch?v=..."
+                              className="w-full p-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                            />
+                          </div>
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setRespondingId(null)}
+                              className="px-3 py-1.5 rounded text-xs border border-slate-300 text-slate-600 hover:bg-slate-50 font-semibold"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              disabled={savingResponse}
+                              onClick={() => handleResolveFeedback(fb.id, "done")}
+                              className="px-3.5 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1 shadow-sm disabled:opacity-50"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>{savingResponse ? "Saving..." : "Mark Done & Notify Client"}</span>
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRespondingId(fb.id);
+                            setResponseText(fb.manufacturer_response || "");
+                            setResponseVideo(fb.video_url || project.video_url || "");
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-colors flex items-center gap-1.5"
+                        >
+                          <Video className="w-3.5 h-3.5" />
+                          <span>Attach Video &amp; Mark Done</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Video Modal */}
+      {showVideoModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <div className="flex items-center gap-2">
+                <Video className="w-5 h-5 text-purple-600" />
+                <h3 className="font-bold text-sm text-slate-900">Prototype Demo Video</h3>
+              </div>
+              <button
+                onClick={() => setShowVideoModal(false)}
+                className="text-slate-400 hover:text-slate-600 text-lg font-bold"
+              >
+                &times;
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveVideo} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Video URL (YouTube, Vimeo, Loom, or direct MP4) *
+                </label>
+                <input
+                  type="url"
+                  required
+                  value={videoUrl}
+                  onChange={(e) => setVideoUrl(e.target.value)}
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  className="w-full p-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Video Title (Optional)</label>
+                <input
+                  type="text"
+                  value={videoTitle}
+                  onChange={(e) => setVideoTitle(e.target.value)}
+                  placeholder="e.g. Field Trial Demo in Cotton Rows"
+                  className="w-full p-2 border border-slate-300 rounded-lg"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Description / Proof Notes (Optional)</label>
+                <textarea
+                  rows={2}
+                  value={videoDesc}
+                  onChange={(e) => setVideoDesc(e.target.value)}
+                  placeholder="Highlight key demonstrated functionality, battery test or weed sensor accuracy..."
+                  className="w-full p-2 border border-slate-300 rounded-lg"
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowVideoModal(false)}
+                  className="px-3.5 py-1.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50 font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingVideo}
+                  className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>{savingVideo ? "Saving..." : "Save Video"}</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

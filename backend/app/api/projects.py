@@ -1,4 +1,5 @@
 from typing import List, Dict, Any
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Response, status
 from sqlalchemy.orm import Session
 from app.db import get_db, SessionLocal
@@ -11,6 +12,7 @@ from app.models.models import (
     PricePoint,
     Report,
     Job,
+    ProjectFeedback,
 )
 from app.schemas.api_schemas import (
     ProjectCreate,
@@ -25,6 +27,9 @@ from app.schemas.api_schemas import (
     RiskOut,
     RoadmapStageOut,
     RuleFindingOut,
+    ProjectVideoUpdate,
+    FeedbackOut,
+    FeedbackResponseUpdate,
 )
 from app.api.deps import get_current_user
 from app.pipeline.orchestrator import GenerationPipeline
@@ -59,6 +64,23 @@ def get_user_project(project_id: str, current_user: User, db: Session) -> Projec
     return project
 
 
+def to_project_out(p: Project) -> ProjectOut:
+    return ProjectOut(
+        id=p.id,
+        title=p.title,
+        domain=p.domain,
+        status=p.status,
+        safety_flag=p.safety_flag,
+        is_published=p.is_published,
+        published_at=str(p.published_at) if p.published_at else None,
+        video_url=p.video_url,
+        video_title=p.video_title,
+        video_description=p.video_description,
+        created_at=str(p.created_at),
+        updated_at=str(p.updated_at),
+    )
+
+
 @router.post("", response_model=ProjectOut)
 def create_project(
     data: ProjectCreate,
@@ -76,15 +98,7 @@ def create_project(
     db.commit()
     db.refresh(project)
 
-    return ProjectOut(
-        id=project.id,
-        title=project.title,
-        domain=project.domain,
-        status=project.status,
-        safety_flag=project.safety_flag,
-        created_at=str(project.created_at),
-        updated_at=str(project.updated_at),
-    )
+    return to_project_out(project)
 
 
 @router.get("", response_model=List[ProjectOut])
@@ -98,18 +112,7 @@ def list_projects(
         .order_by(Project.created_at.desc())
         .all()
     )
-    return [
-        ProjectOut(
-            id=p.id,
-            title=p.title,
-            domain=p.domain,
-            status=p.status,
-            safety_flag=p.safety_flag,
-            created_at=str(p.created_at),
-            updated_at=str(p.updated_at),
-        )
-        for p in projects
-    ]
+    return [to_project_out(p) for p in projects]
 
 
 @router.get("/{project_id}", response_model=ProjectDetailOut)
@@ -222,15 +225,7 @@ def get_project_detail(
         safety_warning = warning or "Safety-critical domain detected. Expert engineer review is required."
 
     return ProjectDetailOut(
-        project=ProjectOut(
-            id=project.id,
-            title=project.title,
-            domain=project.domain,
-            status=project.status,
-            safety_flag=project.safety_flag,
-            created_at=str(project.created_at),
-            updated_at=str(project.updated_at),
-        ),
+        project=to_project_out(project),
         idea_text=project.idea_text,
         clarifications=clarifications,
         requirements=requirements,
@@ -545,4 +540,152 @@ def download_report(
         headers={
             "Content-Disposition": f'attachment; filename="idea2market_{project.title.lower().replace(" ", "_")}.pdf"'
         },
+    )
+
+
+# -------------------------------------------------------------------------
+# Marketplace Publishing & Prototype Video
+# -------------------------------------------------------------------------
+
+@router.post("/{project_id}/publish", response_model=ProjectOut)
+def publish_project(
+    project_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Manufacturer publishes their completed project report to the Explore Showcase.
+    """
+    project = get_user_project(project_id, current_user, db)
+    project.is_published = True
+    project.published_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(project)
+    return to_project_out(project)
+
+
+@router.post("/{project_id}/unpublish", response_model=ProjectOut)
+def unpublish_project(
+    project_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Manufacturer unpublishes their project from the Explore Showcase.
+    """
+    project = get_user_project(project_id, current_user, db)
+    project.is_published = False
+    db.commit()
+    db.refresh(project)
+    return to_project_out(project)
+
+
+@router.post("/{project_id}/video", response_model=ProjectOut)
+def update_project_video(
+    project_id: str,
+    req: ProjectVideoUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Manufacturer attaches or updates a demo video showing the physical prototype.
+    """
+    project = get_user_project(project_id, current_user, db)
+    project.video_url = req.video_url.strip()
+    project.video_title = req.video_title.strip() if req.video_title else None
+    project.video_description = req.video_description.strip() if req.video_description else None
+    project.video_added_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(project)
+    return to_project_out(project)
+
+
+# -------------------------------------------------------------------------
+# Project Feedbacks & Modifications (Manufacturer perspective)
+# -------------------------------------------------------------------------
+
+@router.get("/{project_id}/feedbacks", response_model=List[FeedbackOut])
+def list_project_feedbacks(
+    project_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Manufacturer lists all feedback and requested modifications on their project.
+    """
+    project = get_user_project(project_id, current_user, db)
+    feedbacks = (
+        db.query(ProjectFeedback)
+        .filter(ProjectFeedback.project_id == project.id)
+        .order_by(ProjectFeedback.created_at.desc())
+        .all()
+    )
+    return [
+        FeedbackOut(
+            id=f.id,
+            project_id=f.project_id,
+            project_title=project.title,
+            client_id=f.client_id,
+            client_email=f.client.email if f.client else None,
+            client_company=f.client.company_name if f.client else None,
+            comment=f.comment,
+            status=f.status,
+            manufacturer_response=f.manufacturer_response,
+            video_url=f.video_url,
+            created_at=str(f.created_at),
+            updated_at=str(f.updated_at),
+        )
+        for f in feedbacks
+    ]
+
+
+@router.patch("/{project_id}/feedbacks/{feedback_id}", response_model=FeedbackOut)
+def update_feedback_response(
+    project_id: str,
+    feedback_id: str,
+    req: FeedbackResponseUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Manufacturer updates feedback status (pending, in_progress, done),
+    submits an explanation of modified changes, and attaches prototype video proof.
+    """
+    project = get_user_project(project_id, current_user, db)
+    feedback = (
+        db.query(ProjectFeedback)
+        .filter(ProjectFeedback.id == feedback_id, ProjectFeedback.project_id == project.id)
+        .first()
+    )
+    if not feedback:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error": {"code": "not_found", "message": "Feedback request not found."}},
+        )
+
+    feedback.status = req.status
+    if req.manufacturer_response is not None:
+        feedback.manufacturer_response = req.manufacturer_response.strip()
+    if req.video_url is not None:
+        feedback.video_url = req.video_url.strip()
+        # Also update the project's primary video if none was set
+        if not project.video_url:
+            project.video_url = req.video_url.strip()
+            project.video_added_at = datetime.now(timezone.utc)
+
+    db.commit()
+    db.refresh(feedback)
+    return FeedbackOut(
+        id=feedback.id,
+        project_id=feedback.project_id,
+        project_title=project.title,
+        client_id=feedback.client_id,
+        client_email=feedback.client.email if feedback.client else None,
+        client_company=feedback.client.company_name if feedback.client else None,
+        comment=feedback.comment,
+        status=feedback.status,
+        manufacturer_response=feedback.manufacturer_response,
+        video_url=feedback.video_url,
+        created_at=str(feedback.created_at),
+        updated_at=str(feedback.updated_at),
     )

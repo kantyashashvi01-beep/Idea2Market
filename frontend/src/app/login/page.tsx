@@ -3,7 +3,7 @@
 import React, { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, setAuthToken } from "@/lib/api";
-import { Cpu, AlertCircle, ArrowRight } from "lucide-react";
+import { Cpu, AlertCircle, ArrowRight, Building2, UserCheck } from "lucide-react";
 
 function LoginForm() {
   const router = useRouter();
@@ -13,6 +13,9 @@ function LoginForm() {
   const [tab, setTab] = useState<"login" | "register">(initialTab);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState<"manufacturer" | "client">("manufacturer");
+  const [companyName, setCompanyName] = useState("");
+  const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -24,7 +27,7 @@ function LoginForm() {
     try {
       let data;
       if (tab === "register") {
-        data = await api.register(email, password);
+        data = await api.register(email, password, role, companyName.trim() || undefined, phone.trim() || undefined);
       } else {
         data = await api.login(email, password);
       }
@@ -35,7 +38,11 @@ function LoginForm() {
         role: data.role,
       });
 
-      router.push("/");
+      if (data.role === "client") {
+        router.push("/explore");
+      } else {
+        router.push("/");
+      }
     } catch (err: any) {
       setError(err.message || "Failed to authenticate. Please check your credentials.");
     } finally {
@@ -92,6 +99,72 @@ function LoginForm() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
+        {tab === "register" && (
+          <div className="space-y-3 pb-2 border-b border-slate-100">
+            <label className="block text-xs font-semibold text-slate-700">Choose Your Account Role</label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setRole("manufacturer")}
+                className={`p-3 rounded-xl border text-left transition-all ${
+                  role === "manufacturer"
+                    ? "border-emerald-600 bg-emerald-50/60 ring-2 ring-emerald-500/20"
+                    : "border-slate-200 hover:border-slate-300 bg-white"
+                }`}
+              >
+                <div className="flex items-center gap-2 mb-1">
+                  <Building2 className={`w-4 h-4 ${role === "manufacturer" ? "text-emerald-700" : "text-slate-500"}`} />
+                  <span className="text-xs font-bold text-slate-900">Manufacturer</span>
+                </div>
+                <p className="text-[10px] text-slate-500 leading-tight">
+                  Enlist hardware projects, generate potentiality reports & fulfill bulk orders
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setRole("client")}
+                className={`p-3 rounded-xl border text-left transition-all ${
+                  role === "client"
+                    ? "border-blue-600 bg-blue-50/60 ring-2 ring-blue-500/20"
+                    : "border-slate-200 hover:border-slate-300 bg-white"
+                }`}
+              >
+                <div className="flex items-center gap-2 mb-1">
+                  <UserCheck className={`w-4 h-4 ${role === "client" ? "text-blue-700" : "text-slate-500"}`} />
+                  <span className="text-xs font-bold text-slate-900">Client / Explorer</span>
+                </div>
+                <p className="text-[10px] text-slate-500 leading-tight">
+                  Review innovations, request modifications & place bulk purchase orders
+                </p>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Company / Org (Optional)</label>
+                <input
+                  type="text"
+                  value={companyName}
+                  onChange={(e) => setCompanyName(e.target.value)}
+                  placeholder="e.g. Kisan Robotics"
+                  className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Contact Phone (Optional)</label>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+91-98765..."
+                  className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
           <input
