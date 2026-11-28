@@ -77,6 +77,20 @@ export default function ProjectReportWorkspace() {
     }
   };
 
+  const handleDownloadReport = async () => {
+    try {
+      const report = await api.downloadReport(projectId);
+      const url = URL.createObjectURL(report);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "idea2market-report.pdf";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to download report.");
+    }
+  };
+
   if (loading) {
     return (
       <div className="py-20 text-center space-y-3">
@@ -144,15 +158,14 @@ export default function ProjectReportWorkspace() {
         </div>
 
         <div className="flex items-center gap-3">
-          <a
-            href={api.getDownloadPdfUrl(projectId)}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
+            onClick={handleDownloadReport}
             className="flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-sm transition-colors"
           >
             <Download className="w-4 h-4" />
             <span>Download PDF Report</span>
-          </a>
+          </button>
         </div>
       </div>
 
