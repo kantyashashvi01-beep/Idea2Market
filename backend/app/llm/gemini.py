@@ -11,12 +11,13 @@ T = TypeVar("T", bound=BaseModel)
 
 class GeminiClient:
     def __init__(self):
-        if not settings.LLM_API_KEY:
+        api_key = settings.LLM_API_KEY or settings.GEMINI_API_KEY
+        if not api_key:
             raise ValueError("GEMINI_API_KEY / LLM_API_KEY is not set.")
         try:
             from google import genai
             from google.genai import types
-            self.client = genai.Client(api_key=settings.LLM_API_KEY)
+            self.client = genai.Client(api_key=api_key)
             self.types = types
         except ImportError:
             raise ImportError("google-genai package is not installed. Please install requirements.txt")

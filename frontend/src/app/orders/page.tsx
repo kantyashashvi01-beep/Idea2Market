@@ -25,18 +25,22 @@ export default function ManufacturerOrdersPage() {
 
   useEffect(() => {
     loadOrders();
+    const interval = setInterval(() => {
+      loadOrders(false);
+    }, 12000);
+    return () => clearInterval(interval);
   }, []);
 
-  const loadOrders = async () => {
+  const loadOrders = async (showLoadingSpinner = true) => {
     try {
-      setLoading(true);
+      if (showLoadingSpinner) setLoading(true);
       setError(null);
       const data = await api.getManufacturerOrders();
       setOrders(data);
     } catch (err: any) {
-      setError(err.message || "Failed to load received orders.");
+      if (showLoadingSpinner) setError(err.message || "Failed to load received orders.");
     } finally {
-      setLoading(false);
+      if (showLoadingSpinner) setLoading(false);
     }
   };
 

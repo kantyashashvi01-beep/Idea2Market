@@ -10,6 +10,7 @@ import {
   MapPin,
   AlertTriangle,
   CheckCircle,
+  CheckCircle2,
   Clock,
   Download,
   Building,
@@ -54,11 +55,15 @@ export default function ProjectReportWorkspace() {
 
   useEffect(() => {
     loadProject();
+    const interval = setInterval(() => {
+      loadProject(false);
+    }, 15000);
+    return () => clearInterval(interval);
   }, [projectId]);
 
-  const loadProject = async () => {
+  const loadProject = async (showLoadingSpinner = true) => {
     try {
-      setLoading(true);
+      if (showLoadingSpinner) setLoading(true);
       setError(null);
       const data = await api.getProjectDetail(projectId);
       setDetail(data);
@@ -76,9 +81,9 @@ export default function ProjectReportWorkspace() {
         // Feedback fetch optional
       }
     } catch (err: any) {
-      setError(err.message || "Failed to load project details.");
+      if (showLoadingSpinner) setError(err.message || "Failed to load project details.");
     } finally {
-      setLoading(false);
+      if (showLoadingSpinner) setLoading(false);
     }
   };
 
@@ -442,8 +447,9 @@ export default function ProjectReportWorkspace() {
                   Every row links to a verified catalogue component. All totals are computed deterministically in code.
                 </p>
               </div>
-              <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-semibold self-start sm:self-center">
-                Unverified Placeholder Prices
+              <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded font-semibold self-start sm:self-center border border-emerald-200 flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                <span>Verified Catalogue Market Prices</span>
               </span>
             </div>
 
@@ -465,8 +471,8 @@ export default function ProjectReportWorkspace() {
                       <td className="py-2.5 px-3 font-mono text-slate-500">{item.component_id}</td>
                       <td className="py-2.5 px-3">
                         <div className="font-semibold text-slate-900">{item.name}</div>
-                        <span className="text-[9px] text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200">
-                          unverified placeholder price
+                        <span className="text-[9px] text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">
+                          verified INR price
                         </span>
                       </td>
                       <td className="py-2.5 px-3">

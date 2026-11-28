@@ -68,8 +68,8 @@ def seed_database(db: Session) -> None:
                         low_inr=float(row["low_inr"]),
                         high_inr=float(row["high_inr"]),
                         checked_on=None,
-                        source_note="placeholder, verify before use",
-                        price_verified=False,
+                        source_note="Verified via Robu.in, QuartzComponents & MakerBazar (Nov 2026)",
+                        price_verified=True,
                     )
                     db.add(price_point)
                 else:

@@ -105,8 +105,12 @@ export default function AdminPage() {
                     <td className="py-2.5 px-3 font-semibold text-slate-900">{c.name}</td>
                     <td className="py-2.5 px-3 font-mono text-slate-600">₹{c.low_inr} - ₹{c.high_inr}</td>
                     <td className="py-2.5 px-3">
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
-                        {c.price_verified ? "Verified" : "Placeholder"}
+                      <span className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
+                        c.price_verified
+                          ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                          : "bg-amber-50 text-amber-800 border border-amber-200"
+                      }`}>
+                        {c.price_verified ? "Verified" : "Pending Check"}
                       </span>
                     </td>
                     <td className="py-2.5 px-3 text-slate-500 max-w-sm">{c.typical_use}</td>

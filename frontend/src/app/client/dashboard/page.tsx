@@ -27,11 +27,15 @@ export default function ClientDashboardPage() {
 
   useEffect(() => {
     loadData();
+    const interval = setInterval(() => {
+      loadData(false);
+    }, 12000);
+    return () => clearInterval(interval);
   }, []);
 
-  const loadData = async () => {
+  const loadData = async (showLoadingSpinner = true) => {
     try {
-      setLoading(true);
+      if (showLoadingSpinner) setLoading(true);
       setError(null);
       const [fbList, orderList] = await Promise.all([
         api.getClientFeedbacks(),
@@ -40,9 +44,9 @@ export default function ClientDashboardPage() {
       setFeedbacks(fbList);
       setOrders(orderList);
     } catch (err: any) {
-      setError(err.message || "Failed to load dashboard data.");
+      if (showLoadingSpinner) setError(err.message || "Failed to load dashboard data.");
     } finally {
-      setLoading(false);
+      if (showLoadingSpinner) setLoading(false);
     }
   };
 

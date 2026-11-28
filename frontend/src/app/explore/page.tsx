@@ -23,25 +23,29 @@ export default function ExploreShowcasePage() {
   const domains = [
     { id: "all", label: "All Innovations" },
     { id: "agricultural_robotics", label: "Agricultural Robotics" },
-    { id: "wearables_and_iot", label: "IoT & Wearables" },
-    { id: "industrial_automation", label: "Industrial & Automation" },
+    { id: "iot_agritech", label: "IoT & Agritech" },
+    { id: "general_hardware", label: "Industrial & Energy" },
   ];
 
   useEffect(() => {
     loadProjects();
+    const interval = setInterval(() => {
+      loadProjects(false);
+    }, 15000);
+    return () => clearInterval(interval);
   }, [selectedDomain]);
 
-  const loadProjects = async () => {
+  const loadProjects = async (showLoadingSpinner = true) => {
     try {
-      setLoading(true);
+      if (showLoadingSpinner) setLoading(true);
       setError(null);
       const domainParam = selectedDomain === "all" ? undefined : selectedDomain;
       const data = await api.listMarketplace(domainParam);
       setProjects(data);
     } catch (err: any) {
-      setError(err.message || "Failed to load showcase projects.");
+      if (showLoadingSpinner) setError(err.message || "Failed to load showcase projects.");
     } finally {
-      setLoading(false);
+      if (showLoadingSpinner) setLoading(false);
     }
   };
 

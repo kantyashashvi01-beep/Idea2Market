@@ -282,6 +282,47 @@ def get_marketplace_project_detail(
 # Client Feedback / Modification Requests Loop
 # -------------------------------------------------------------------------
 
+@router.get("/client/feedbacks", response_model=List[FeedbackOut])
+def list_client_feedbacks(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Client tracks their submitted modification requests and checks if
+    the manufacturer has resolved them with a demo video.
+    """
+    feedbacks = (
+        db.query(ProjectFeedback)
+        .filter(ProjectFeedback.client_id == current_user.id)
+        .order_by(ProjectFeedback.created_at.desc())
+        .all()
+    )
+    return [serialize_feedback(f) for f in feedbacks]
+
+
+@router.get("/{project_id}/feedbacks", response_model=List[FeedbackOut])
+def get_public_project_feedbacks(
+    project_id: str,
+    db: Session = Depends(get_db),
+):
+    """
+    Public listing of client modification requests and manufacturer video proofs for a published product.
+    """
+    project = db.query(Project).filter(Project.id == project_id, Project.is_published.is_(True)).first()
+    if not project:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error": {"code": "not_found", "message": "Project not found or not published."}},
+        )
+    feedbacks = (
+        db.query(ProjectFeedback)
+        .filter(ProjectFeedback.project_id == project.id)
+        .order_by(ProjectFeedback.created_at.desc())
+        .all()
+    )
+    return [serialize_feedback(f) for f in feedbacks]
+
+
 @router.post("/{project_id}/feedback", response_model=FeedbackOut)
 def submit_project_feedback(
     project_id: str,
@@ -309,24 +350,6 @@ def submit_project_feedback(
     db.commit()
     db.refresh(feedback)
     return serialize_feedback(feedback)
-
-
-@router.get("/client/feedbacks", response_model=List[FeedbackOut])
-def list_client_feedbacks(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """
-    Client tracks their submitted modification requests and checks if
-    the manufacturer has resolved them with a demo video.
-    """
-    feedbacks = (
-        db.query(ProjectFeedback)
-        .filter(ProjectFeedback.client_id == current_user.id)
-        .order_by(ProjectFeedback.created_at.desc())
-        .all()
-    )
-    return [serialize_feedback(f) for f in feedbacks]
 
 
 # -------------------------------------------------------------------------

@@ -156,6 +156,7 @@ export const api = {
   listMarketplace: (domain?: string) =>
     apiRequest(domain ? `/marketplace?domain=${encodeURIComponent(domain)}` : "/marketplace"),
   getMarketplaceDetail: (id: string) => apiRequest(`/marketplace/${id}`),
+  getMarketplaceFeedbacks: (projectId: string) => apiRequest(`/marketplace/${projectId}/feedbacks`),
   submitFeedback: (projectId: string, comment: string) =>
     apiRequest(`/marketplace/${projectId}/feedback`, "POST", { comment }),
   getClientFeedbacks: () => apiRequest("/marketplace/client/feedbacks"),

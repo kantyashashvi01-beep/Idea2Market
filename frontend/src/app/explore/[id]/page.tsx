@@ -56,29 +56,30 @@ export default function ExplorerProductReviewPage() {
   useEffect(() => {
     if (projectId) {
       loadData();
+      const interval = setInterval(() => {
+        loadData(false);
+      }, 15000);
+      return () => clearInterval(interval);
     }
   }, [projectId]);
 
-  const loadData = async () => {
+  const loadData = async (showLoadingSpinner = true) => {
     try {
-      setLoading(true);
+      if (showLoadingSpinner) setLoading(true);
       setError(null);
       const data = await api.getMarketplaceDetail(projectId);
       setDetail(data);
 
-      // Load feedbacks if user is authenticated
-      if (currentUser) {
-        try {
-          const fbList = await api.getClientFeedbacks();
-          setFeedbacks(fbList.filter((f: any) => f.project_id === projectId));
-        } catch {
-          // Public users might not have client feedbacks endpoint
-        }
+      try {
+        const fbList = await api.getMarketplaceFeedbacks(projectId);
+        setFeedbacks(fbList);
+      } catch {
+        // Fallback if public endpoint is quiet
       }
     } catch (err: any) {
-      setError(err.message || "Failed to load project details.");
+      if (showLoadingSpinner) setError(err.message || "Failed to load project details.");
     } finally {
-      setLoading(false);
+      if (showLoadingSpinner) setLoading(false);
     }
   };
 

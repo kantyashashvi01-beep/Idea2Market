@@ -12,6 +12,7 @@ class Settings(BaseSettings):
 
     LLM_PROVIDER: Literal["gemini", "anthropic", "fake"] = "fake"
     LLM_API_KEY: Optional[str] = None
+    GEMINI_API_KEY: Optional[str] = None
     LLM_MODEL_STRONG: str = "gemini-2.5-pro"
     LLM_MODEL_FAST: str = "gemini-2.5-flash"
     MAX_TOKENS_PER_PROJECT: int = 25000
