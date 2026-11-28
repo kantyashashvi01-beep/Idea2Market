@@ -1,6 +1,6 @@
 // Typed API Client for Idea2market
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "https://idea2market.onrender.com";
 
 export class ApiError extends Error {
   code: string;

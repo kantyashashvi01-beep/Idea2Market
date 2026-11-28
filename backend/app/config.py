@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgrespassword@localhost:5432/idea2market"
     SECRET_KEY: str = "default-insecure-dev-secret-key-change-in-production-32chars"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
-    CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
+    CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000,https://idea2markett.netlify.app"
 
     LLM_PROVIDER: Literal["gemini", "anthropic", "fake"] = "fake"
     LLM_API_KEY: Optional[str] = None
