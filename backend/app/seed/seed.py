@@ -1,9 +1,10 @@
 import csv
 import json
 import os
+import yaml
 from sqlalchemy.orm import Session
 from app.db import SessionLocal
-from app.models.models import Category, Component, PricePoint, Facility
+from app.models.models import Category, Component, PricePoint, Facility, Rule
 
 
 def seed_database(db: Session) -> None:
@@ -76,6 +77,47 @@ def seed_database(db: Session) -> None:
                     component.specs_json = specs
                     component.typical_use = row["typical_use"].strip()
 
+        db.commit()
+
+    # 3. Seed Rules
+    rules_dir = os.path.abspath(os.path.join(seed_dir, "..", "rules"))
+    for r_file, area in [("dfm_rules.yaml", "dfm"), ("readiness_rules.yaml", "readiness")]:
+        path = os.path.join(rules_dir, r_file)
+        if os.path.exists(path):
+            with open(path, "r", encoding="utf-8") as f:
+                data = yaml.safe_load(f) or {}
+                for r in data.get("rules", []):
+                    existing = db.query(Rule).filter(Rule.id == r["id"]).first()
+                    if not existing:
+                        rule = Rule(
+                            id=r["id"],
+                            area=area,
+                            text=r.get("description", r.get("name", "")),
+                            severity=r.get("severity", "warn"),
+                            version=1,
+                        )
+                        db.add(rule)
+                    else:
+                        existing.text = r.get("description", r.get("name", ""))
+                        existing.severity = r.get("severity", "warn")
+            db.commit()
+
+    # Seed Safety Categories as Rules
+    safety_path = os.path.join(rules_dir, "safety_blocklist.yaml")
+    if os.path.exists(safety_path):
+        with open(safety_path, "r", encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
+            for cat in data.get("categories", []):
+                existing = db.query(Rule).filter(Rule.id == cat["id"]).first()
+                if not existing:
+                    rule = Rule(
+                        id=cat["id"],
+                        area="safety",
+                        text=cat.get("warning", cat.get("name", "")),
+                        severity="fail",
+                        version=1,
+                    )
+                    db.add(rule)
         db.commit()
 
 
